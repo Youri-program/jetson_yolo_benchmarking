@@ -1,0 +1,7 @@
+Model,Device,Inference Time (ms),FPS,Detections
+models/yolov10s,Laptop (PyTorch),110.94,9.0,3
+models/yolov10m,Laptop (PyTorch),109.38,9.1,3
+models/yolov10l,Laptop (PyTorch),149.13,6.7,3
+models/yolo11s,Laptop (PyTorch),43.13,23.2,4
+models/yolo11m,Laptop (PyTorch),70.29,14.2,2
+models/yolo11l,Laptop (PyTorch),88.72,11.3,2
