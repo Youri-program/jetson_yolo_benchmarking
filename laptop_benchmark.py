@@ -1,62 +1,119 @@
+"""
+Laptop Baseline Benchmarking
+Measures desktop performance as reference baseline.
+"""
+
+from ultralytics import YOLO
 import time
 import pandas as pd
-from ultralytics import YOLO
-import cv2
+import platform
+from pathlib import Path
 
-# Models to test
-models_to_test = [
-    'models/yolov10s.pt', 'models/yolov10m.pt', 'models/yolov10l.pt',
-    'models/yolo11s.pt', 'models/yolo11m.pt', 'models/yolo11l.pt'
-]
 
-# Chosen classes to detect
-classes_to_detect = [0, 73, 67]  # 0person, 39bottle, 67cell phone, 73book
-
-# Test image
-test_image = './testimages/test_image3.jpg'
-
-results = []
-
-print("BENCHMARK: PyTorch Models (Laptop Baseline)")
-print("=" * 60)
-
-for model_name in models_to_test:
-    print(f"\nTesting {model_name}...")
+class LaptopBenchmark:
+    """Benchmark YOLO models on laptop for baseline reference."""
     
-    # Load model
-    model = YOLO(model_name)
+    def __init__(self):
+        self.test_image = 'testimages/test_image3.jpg'
+        self.classes = [0]  # person
+        self.num_runs = 10
+        self.models = [
+            'yolov5n.pt', 'yolov5s.pt', 'yolov5m.pt',
+            'yolo11n.pt', 'yolo11s.pt', 'yolo11m.pt'
+        ]
+        self.results = []
+        Path('results').mkdir(exist_ok=True)
     
-    # Warm-up run
-    _ = model(test_image, classes=classes_to_detect, verbose=False)
+    def run(self):
+        """Run complete benchmark pipeline."""
+        self._print_header()
+        self._benchmark_all_models()
+        self._save_results()
+        self._print_comparison()
     
-    # Timed inference (10 runs)
-    times = []
-    for i in range(10):
-        start = time.time()
-        result = model(test_image, classes=classes_to_detect, verbose=False)
-        inference_time = (time.time() - start) * 1000  # ms
-        times.append(inference_time)
+    def _print_header(self):
+        """Print benchmark header."""
+        print("=" * 70)
+        print("LAPTOP BASELINE BENCHMARKING")
+        print("=" * 70)
+        print(f"Platform: {platform.platform()}")
+        print(f"Test Image: {self.test_image}")
+        print(f"Runs per model: {self.num_runs}")
+        print()
     
-    avg_time = sum(times) / len(times)
-    fps = 1000 / avg_time
+    def _benchmark_all_models(self):
+        """Benchmark all models."""
+        for model_path in self.models:
+            result = self._benchmark_single_model(model_path)
+            if result:
+                self.results.append(result)
     
-    results.append({
-        'Model': model_name.replace('.pt', ''),
-        'Device': 'Laptop (PyTorch)',
-        'Inference Time (ms)': round(avg_time, 2),
-        'FPS': round(fps, 1),
-        'Detections': len(result[0].boxes) if result[0].boxes else 0
-    })
+    def _benchmark_single_model(self, model_path):
+        """Benchmark a single model."""
+        model_name = model_path.replace('.pt', '')
+        print(f"[TEST] {model_name}")
+        
+        try:
+            # Load model
+            model = YOLO(f'models/{model_path}')
+            
+            # Warm-up
+            _ = model(self.test_image, classes=self.classes, verbose=False)
+            
+            # Benchmark runs
+            times = []
+            for _ in range(self.num_runs):
+                start = time.time()
+                result = model(self.test_image, classes=self.classes, verbose=False)
+                times.append((time.time() - start) * 1000)
+            
+            # Calculate stats
+            avg_time = sum(times) / len(times)
+            fps = 1000 / avg_time
+            
+            print(f"  {avg_time:.2f}ms | {fps:.1f} FPS")
+            
+            return {
+                'model': model_name,
+                'version': 'v5' if 'yolov5' in model_name else 'v11',
+                'size': model_name[-1],
+                'inference_time_ms': round(avg_time, 2),
+                'fps': round(fps, 1),
+                'device': 'laptop',
+                'backend': 'pytorch'
+            }
+        except Exception as e:
+            print(f"  [ERROR] {e}")
+            return None
     
-    print(f"   Avg Inference: {avg_time:.2f}ms | FPS: {fps:.1f}")
+    def _save_results(self):
+        """Save results to CSV."""
+        df = pd.DataFrame(self.results)
+        df.to_csv('results/laptop_baseline_results.csv', index=False)
+        
+        print()
+        print("=" * 70)
+        print("RESULTS")
+        print("=" * 70)
+        print(df.to_string(index=False))
+        print()
+    
+    def _print_comparison(self):
+        """Print YOLOv5 vs YOLOv11 comparison."""
+        df = pd.DataFrame(self.results)
+        
+        print("YOLOv5 vs YOLOv11 Comparison:")
+        print("-" * 70)
+        for size in ['n', 's', 'm']:
+            v5 = df[(df['version'] == 'v5') & (df['size'] == size)]['fps'].values[0]
+            v11 = df[(df['version'] == 'v11') & (df['size'] == size)]['fps'].values[0]
+            improvement = ((v11 - v5) / v5) * 100
+            print(f"  Size {size}: {v5:.1f} FPS → {v11:.1f} FPS (+{improvement:.1f}%)")
+        print("-" * 70)
+        print()
+        print("Saved to results/laptop_baseline_results.csv")
 
-# Create DataFrame
-df = pd.DataFrame(results)
 
-print("\n\n LAPTOP BASELINE PERFORMANCE")
-print("=" * 60)
-print(df.to_string(index=False))
-
-# Save results
-df.to_csv('laptop_baseline_results.csv', index=False)
-print("\n Results saved to 'laptop_baseline_results.csv'")
+if __name__ == '__main__':
+    benchmark = LaptopBenchmark()
+    benchmark.run()

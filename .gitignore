@@ -7,7 +7,6 @@ venv/
 *.egg-info/
 
 # Models (too large for GitHub)
-models/
 *.pt
 *.onnx
 *.engine
